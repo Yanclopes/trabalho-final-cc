@@ -1,0 +1,105 @@
+# .github/workflows/ci.yml
+# Pipeline de Integração Contínua (CI) da Plataforma de Podcasts e Áudios.
+# A cada push ou pull request, o GitHub Actions instala as dependências,
+# roda o linter (análise estática) e executa os testes unitários com cobertura.
+
+name: CI
+
+# Gatilhos: o pipeline roda em todo push e em todo pull request para a branch main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-e-testes:
+    # Ambiente de execução: máquina virtual Ubuntu mais recente fornecida pelo GitHub.
+    runs-on: ubuntu-latest
+
+    # Como o código da API fica na pasta api/, definimos esse diretório como padrão
+    # para todos os comandos "run" deste job (evita repetir "cd api" em cada passo).
+    defaults:
+      run:
+        working-directory: ./api
+
+    steps:
+      # 1) Baixa o código do repositório para dentro da máquina virtual do runner.
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      # 2) Configura o ambiente Node.js (versão 20) e habilita cache do npm
+      #    para acelerar execuções futuras do pipeline.
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: api/package-lock.json
+
+      # 3) Instala as dependências exatamente como descritas no package-lock.json.
+      #    "npm ci" é mais previsível que "npm install" em ambientes de CI.
+      - name: Instalar dependências
+        run: npm ci
+
+      # 4) ETAPA ADICIONAL: análise estática de código (lint) com ESLint.
+      #    Garante padronização e detecta erros comuns antes mesmo dos testes.
+      - name: Análise estática (ESLint)
+        run: npm run lint
+
+      # 5) Executa os testes unitários (Jest) já gerando relatório de cobertura.
+      - name: Executar testes unitários
+        run: npm test
+
+      # 6) Publica o relatório de cobertura como artefato para download na interface
+      #    do GitHub Actions (evidência adicional de qualidade).
+      - name: Publicar artefato de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-de-testes
+          path: api/coverage/
+          if-no-files-found: ignore
+
+  # ===================================================================
+  # JOB DE DEPLOY (Entrega Contínua - CD)
+  # Constrói a imagem Docker e a publica no Docker Hub.
+  # ===================================================================
+  deploy:
+    name: Build e push da imagem para o Docker Hub
+    # "needs" garante que o deploy só roda DEPOIS que os testes passarem.
+    # Se o job de testes falhar, o deploy nem começa (não publica imagem quebrada).
+    needs: build-e-testes
+    runs-on: ubuntu-latest
+
+    # Só publica em push direto na branch main (não em pull requests).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      # 1) Baixa o código (necessário para o Dockerfile e a pasta api/).
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      # 2) Autentica no Docker Hub usando segredos configurados no repositório
+      #    (Settings > Secrets and variables > Actions). As credenciais NUNCA
+      #    ficam no código - ficam nos secrets DOCKERHUB_USERNAME e DOCKERHUB_TOKEN.
+      - name: Login no Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 3) Configura o Buildx, motor de build do Docker usado pela action de push.
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # 4) Constrói a imagem a partir do Dockerfile na raiz e faz o push para o
+      #    Docker Hub com duas tags: "latest" e a versão fixa "1.0.0".
+      - name: Build e push da imagem
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            yanclops/trabalho-final-cc:latest
+            yanclops/trabalho-final-cc:1.0.0
