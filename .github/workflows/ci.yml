@@ -5,12 +5,12 @@
 
 name: CI
 
-# Gatilhos: o pipeline roda em todo push e em todo pull request para a branch main.
+# Gatilhos: o pipeline roda em todo push e em todo pull request para a branch master.
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
-    branches: [main]
+    branches: [master]
 
 jobs:
   build-e-testes:
@@ -72,8 +72,8 @@ jobs:
     needs: build-e-testes
     runs-on: ubuntu-latest
 
-    # Só publica em push direto na branch main (não em pull requests).
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Só publica em push direto na branch master (não em pull requests).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
 
     steps:
       # 1) Baixa o código (necessário para o Dockerfile e a pasta api/).
