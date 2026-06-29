@@ -1,0 +1,29 @@
+{
+  "name": "trabalho-final-cc",
+  "version": "1.0.0",
+  "description": "API REST - Plataforma de Podcasts e Áudios (Trabalho Final de Cloud Computing - UNIDAVI)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "jest --coverage",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "podcasts",
+    "audio",
+    "api",
+    "rest",
+    "express",
+    "cloud-computing"
+  ],
+  "author": "yanclopes",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  }
+}
